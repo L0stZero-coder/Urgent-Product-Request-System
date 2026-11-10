@@ -11,6 +11,7 @@ import airRequestRoutes from './routes/airRequests.js';
 import authRoutes from './routes/auth.js';
 import eventRoutes from './routes/events.js';
 import settingsRoutes from './routes/settings.js';
+import { staffAccounts } from './routes/users.js';
 
 const isProduction = process.env.NODE_ENV === 'production';
 const minimumJwtSecretLength = isProduction ? 32 : 24;
@@ -118,6 +119,7 @@ app.use('/api/auth', authRoutes);
 app.use('/api/air-requests', authenticate, airRequestRoutes);
 app.use('/api/events', authenticate, eventRoutes);
 app.use('/api/settings', authenticate, settingsRoutes);
+app.use('/api/staff-accounts', authenticate, staffAccounts);
 
 if (shouldServeClient) {
   const indexPath = path.join(clientDistPath, 'index.html');

@@ -5,7 +5,7 @@ import PageHeader from '../components/PageHeader.jsx';
 import UserModal from '../components/UserModal.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 
-export default function TeamPage() {
+export default function TeamPage({ staffOnly = false }) {
   const { user, hasPermission } = useAuth();
   const [people, setPeople] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -18,14 +18,14 @@ export default function TeamPage() {
     setLoading(true);
     setError('');
     try {
-      const data = await api('/users');
+      const data = await api(staffOnly ? '/staff-accounts' : '/users');
       setPeople(data.users);
     } catch (requestError) {
       setError(requestError.message);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [staffOnly]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -42,9 +42,9 @@ export default function TeamPage() {
     <div className="page">
       <PageHeader
         eyebrow="People and access"
-        title="Warehouse team"
+        title={staffOnly ? "Staff Accounts" : "Warehouse team"}
         description={`${activeCount} active account${activeCount === 1 ? '' : 's'} in this workspace.`}
-        actions={canManageAccounts && <button className="primary-button" onClick={() => setModal({ mode: 'create' })}><Plus size={18} />Add person</button>}
+        actions={canManageAccounts && <button className="primary-button" onClick={() => setModal({ mode: 'create' })}><Plus size={18} />{staffOnly ? "Add Staff" : "Add person"}</button>}
       />
       {error && <div className="notice"><AlertTriangle size={17} />{error}<button onClick={() => setError('')}><X size={16} /></button></div>}
       {notice && <div className="notice success"><UserCheck size={17} />{notice}<button onClick={() => setNotice('')}><X size={16} /></button></div>}
@@ -59,7 +59,7 @@ export default function TeamPage() {
                 <small className={person.is_active ? 'active' : ''}>{person.is_active ? <UserCheck size={11} /> : <UserX size={11} />}{person.is_active ? 'Active' : 'Inactive'}</small>
               </div>
               <div className="person-role"><ShieldCheck size={13} /><b>{person.role}</b></div>
-              {canManageAccounts && (
+              {canManageAccounts && !staffOnly && (
                 <div className="person-actions">
                   <button className="icon-button bordered" onClick={() => setModal({ mode: 'edit', person })} title={`Edit ${person.name}`}><Pencil size={15} /></button>
                   <button className="icon-button bordered" onClick={() => setModal({ mode: 'reset', person })} title={`Reset ${person.name}'s password`}><KeyRound size={15} /></button>
@@ -70,7 +70,7 @@ export default function TeamPage() {
           {!people.length && <div className="empty-page"><Users /><h2>No team members yet</h2></div>}
         </div>
       )}
-      {modal && <UserModal mode={modal.mode} person={modal.person} onClose={() => setModal(null)} onSaved={saved} />}
+      {modal && <UserModal staffOnly={staffOnly} mode={modal.mode} person={modal.person} onClose={() => setModal(null)} onSaved={saved} />}
     </div>
   );
 }

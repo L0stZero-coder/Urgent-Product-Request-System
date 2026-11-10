@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { api } from '../api.js';
 import { useAuth } from '../context/AuthContext.jsx';
 
-export default function UserModal({ mode, person, onClose, onSaved }) {
+export default function UserModal({ mode, person, onClose, onSaved, staffOnly = false }) {
   const { user } = useAuth();
   const canAssignAdmin = user.role === 'admin';
   const roleOptions = canAssignAdmin
@@ -20,7 +20,7 @@ export default function UserModal({ mode, person, onClose, onSaved }) {
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const titles = {
-    create: ['New account', 'Add team member'],
+    create: ['New account', staffOnly ? 'Add Staff' : 'Add team member'],
     edit: ['Account details', `Manage ${person?.name}`],
     reset: ['Security', `Reset ${person?.name}'s password`],
   };
@@ -35,7 +35,7 @@ export default function UserModal({ mode, person, onClose, onSaved }) {
     setSaving(true);
     try {
       if (mode === 'create') {
-        const result = await api('/users', { method: 'POST', body: JSON.stringify({ name: form.name, username: form.username, role: form.role, password: form.password }) });
+        const result = await api(staffOnly ? '/staff-accounts' : '/users', { method: 'POST', body: JSON.stringify({ name: form.name, username: form.username, role: form.role, password: form.password }) });
         onSaved(result.user, 'created');
       } else if (mode === 'edit') {
         const result = await api(`/users/${person.id}`, { method: 'PATCH', body: JSON.stringify({ name: form.name, username: form.username, role: form.role, isActive: form.isActive }) });
@@ -58,10 +58,10 @@ export default function UserModal({ mode, person, onClose, onSaved }) {
         {mode !== 'reset' && <>
           <label>Full name<input value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} required autoFocus /></label>
           <label>Username<input value={form.username} onChange={(event) => setForm({ ...form, username: event.target.value })} required /></label>
-          <div className="form-grid">
+          {!staffOnly && <div className="form-grid">
             <label>Role<select value={form.role} onChange={(event) => setForm({ ...form, role: event.target.value })}>{roleOptions.map((role) => <option key={role} value={role}>{role[0].toUpperCase() + role.slice(1)}</option>)}</select></label>
             {mode === 'edit' && <label>Account status<select value={form.isActive ? 'active' : 'inactive'} onChange={(event) => setForm({ ...form, isActive: event.target.value === 'active' })}><option value="active">Active</option><option value="inactive">Inactive</option></select></label>}
-          </div>
+          </div>}
         </>}
         {(mode === 'create' || mode === 'reset') && <div className="password-fields"><label>{mode === 'reset' ? 'New password' : 'Temporary password'}<input type="password" minLength="8" value={form.password} onChange={(event) => setForm({ ...form, password: event.target.value })} required autoFocus={mode === 'reset'} /></label><label>Confirm password<input type="password" minLength="8" value={form.confirmPassword} onChange={(event) => setForm({ ...form, confirmPassword: event.target.value })} required /></label><p>Use at least 8 characters. Share temporary passwords privately.</p></div>}
         {error && <div className="form-error"><AlertTriangle size={16} />{error}</div>}

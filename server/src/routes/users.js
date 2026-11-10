@@ -2,7 +2,7 @@ import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import { z } from 'zod';
 import { pool } from '../config/database.js';
-import { allowPermission } from '../middleware/auth.js';
+import { allowPermission, allowRoles } from '../middleware/auth.js';
 import { logActivity } from '../utils/activity.js';
 import { broadcastEvent } from '../utils/events.js';
 import { recalculateTaskStatus } from '../utils/taskStatus.js';
@@ -67,29 +67,52 @@ router.get('/assignable', async (req, res) => {
   res.json({ users: users.map((user) => ({ ...user, is_active: Number(user.is_active) })) });
 });
 
+async function createAccount(req, res, input) {
+  const passwordHash = await bcrypt.hash(input.password, 12);
+  const connection = await pool.getConnection();
+  try {
+    await connection.beginTransaction();
+    const [result] = await connection.execute(
+      'INSERT INTO users (name, username, password_hash, role) VALUES (?, ?, ?, ?)',
+      [input.name, input.username, passwordHash, input.role],
+    );
+    await logActivity(req.user.id, 'user.created', { userId: result.insertId, role: input.role }, connection);
+    await connection.commit();
+
+    if (input.role === 'staff') broadcastEvent('air_requests.changed');
+    return res.status(201).json({
+      user: { id: result.insertId, name: input.name, username: input.username, role: input.role, is_active: 1 },
+    });
+  } catch (error) {
+    await connection.rollback();
+    if (error.code === 'ER_DUP_ENTRY') {
+      return res.status(409).json({ message: 'That username is already in use.' });
+    }
+    throw error;
+  } finally {
+    connection.release();
+  }
+}
+
 router.post('/', allowPermission('team.manage'), async (req, res) => {
   const input = createUserSchema.parse(req.body);
   if (req.user.role !== 'admin' && input.role === 'admin') {
     return res.status(403).json({ message: 'Only Admin can create Admin accounts.' });
   }
-  const passwordHash = await bcrypt.hash(input.password, 12);
-
-  try {
-    const [result] = await pool.execute(
-      'INSERT INTO users (name, username, password_hash, role) VALUES (?, ?, ?, ?)',
-      [input.name, input.username, passwordHash, input.role],
-    );
-    await logActivity(req.user.id, 'user.created', { userId: result.insertId, role: input.role });
-    res.status(201).json({
-      user: { id: result.insertId, name: input.name, username: input.username, role: input.role, is_active: 1 },
-    });
-  } catch (error) {
-    if (error.code === 'ER_DUP_ENTRY') {
-      return res.status(409).json({ message: 'That username is already in use.' });
-    }
-    throw error;
-  }
+  return createAccount(req, res, input);
 });
+
+const createStaffSchema = createUserSchema.extend({ role: z.literal('staff').default('staff') });
+
+export const staffAccounts = Router();
+staffAccounts.use(allowRoles('admin'));
+staffAccounts.get('/', async (req, res) => {
+  const [users] = await pool.execute(
+    "SELECT id, name, username, role, is_active, created_at FROM users WHERE role = 'staff' ORDER BY is_active DESC, name ASC",
+  );
+  return res.json({ users: users.map(userResponse) });
+});
+staffAccounts.post('/', async (req, res) => createAccount(req, res, createStaffSchema.parse(req.body)));
 
 router.patch('/:id', allowPermission('team.manage'), async (req, res) => {
   const userId = z.coerce.number().int().positive().parse(req.params.id);

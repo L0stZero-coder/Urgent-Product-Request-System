@@ -3,6 +3,7 @@
 A separate warehouse web app for urgent stock requests. It opens directly to the request board at its own HTTPS address and uses existing Unitrix employee accounts and role assignments.
 
 - Staff can submit requests. Manager and Administrator accounts can change status, review duplicates, and read activity. The existing role assignments determine which Dispatch and Logistics employees have management access.
+- Administrators can open **Staff Accounts → Add Staff** to create a login for a new warehouse assistant. Existing employee accounts can sign in with their current credentials.
 - Administrators can adjust request permissions from **Role permissions**. These settings are stored in the existing Unitrix role-permissions table. Turn off **View all by-air columns** for Staff to show each employee only their own column. Sign in again after a permission change to refresh the displayed controls.
 - Duplicate checks compare the normalized model or specification with the product name, including reordered words and single-character typos in longer names. Confirmation creates a separate request and flags matching cards. Submissions, status changes, and permission changes are recorded.
 
