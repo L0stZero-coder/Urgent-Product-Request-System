@@ -64,3 +64,9 @@
 .air-dialog { border: 1px solid #d4dfe9; border-radius: 12px; width: min(490px, 94vw); padding: 20px; color: #14243a; }
 .air-dialog::backdrop { background: rgb(13 29 48 / 55%); }
 .air-error { color: #922022; }
+
+.air-topbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 12px clamp(16px, 4vw, 44px); background: #fff; border-bottom: 1px solid #dbe3ec; }
+.air-brand { font-weight: 750; letter-spacing: .02em; }
+.air-topbar nav { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
+.air-topbar a { color: #14243a; }
+.air-main { padding: 24px clamp(16px, 4vw, 44px); }

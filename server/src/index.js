@@ -2,24 +2,15 @@ import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import { existsSync } from 'node:fs';
-import { networkInterfaces } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkDatabase } from './config/database.js';
 import { authenticate } from './middleware/auth.js';
 import { errorHandler, notFound } from './middleware/errors.js';
 import airRequestRoutes from './routes/airRequests.js';
-import auditRoutes from './routes/audit.js';
 import authRoutes from './routes/auth.js';
-import dashboardRoutes from './routes/dashboard.js';
 import eventRoutes from './routes/events.js';
-import notificationRoutes from './routes/notifications.js';
-import recurringTaskRoutes from './routes/recurringTasks.js';
-import reportRoutes from './routes/reports.js';
 import settingsRoutes from './routes/settings.js';
-import taskRoutes from './routes/tasks.js';
-import userRoutes from './routes/users.js';
-import { startAutomation } from './services/automation.js';
 
 const isProduction = process.env.NODE_ENV === 'production';
 const minimumJwtSecretLength = isProduction ? 32 : 24;
@@ -37,6 +28,7 @@ if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < minimumJwtSecretL
 
 const app = express();
 const port = Number(process.env.PORT || 4000);
+const host = process.env.HOST || (isProduction ? '127.0.0.1' : '0.0.0.0');
 const allowDevOrigins = envFlag('ALLOW_DEV_ORIGINS', !isProduction);
 const allowLanOrigins = envFlag('ALLOW_LAN_ORIGINS', !isProduction);
 const allowInsecureProductionOrigins = envFlag('ALLOW_INSECURE_PRODUCTION_ORIGINS', false);
@@ -88,13 +80,6 @@ function isPrivateLanOrigin(origin) {
   }
 }
 
-function lanAddresses() {
-  return Object.values(networkInterfaces())
-    .flat()
-    .filter((address) => address && address.family === 'IPv4' && !address.internal)
-    .map((address) => address.address);
-}
-
 function isLocalRequest(req) {
   const host = req.hostname;
   return host === 'localhost' || host === '127.0.0.1' || host === '::1';
@@ -131,15 +116,8 @@ app.get('/api/health', async (req, res) => {
 
 app.use('/api/auth', authRoutes);
 app.use('/api/air-requests', authenticate, airRequestRoutes);
-app.use('/api/audit', authenticate, auditRoutes);
 app.use('/api/events', authenticate, eventRoutes);
-app.use('/api/dashboard', authenticate, dashboardRoutes);
-app.use('/api/notifications', authenticate, notificationRoutes);
-app.use('/api/recurring-tasks', authenticate, recurringTaskRoutes);
-app.use('/api/reports', authenticate, reportRoutes);
 app.use('/api/settings', authenticate, settingsRoutes);
-app.use('/api/tasks', authenticate, taskRoutes);
-app.use('/api/users', authenticate, userRoutes);
 
 if (shouldServeClient) {
   const indexPath = path.join(clientDistPath, 'index.html');
@@ -157,9 +135,7 @@ if (shouldServeClient) {
 app.use(notFound);
 app.use(errorHandler);
 
-app.listen(port, '0.0.0.0', () => {
-  console.log(`Unitrix Task Platform API listening on http://localhost:${port}`);
-  for (const address of lanAddresses()) console.log(`Unitrix LAN API: http://${address}:${port}`);
-  if (shouldServeClient) console.log(`Unitrix frontend serving from ${clientDistPath}`);
-  startAutomation();
+app.listen(port, host, () => {
+  console.log(`BY AIR DELIVERY REQUESTS listening on http://${host}:${port}`);
+  if (shouldServeClient) console.log(`Frontend serving from ${clientDistPath}`);
 });

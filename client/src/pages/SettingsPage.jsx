@@ -1,4 +1,4 @@
-import { AlertTriangle, CheckCircle2, RefreshCw, Save, Settings, ShieldCheck, X } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, RefreshCw, Save, ShieldCheck, X } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api.js';
 import PageHeader from '../components/PageHeader.jsx';
@@ -6,7 +6,6 @@ import PageHeader from '../components/PageHeader.jsx';
 const editableRoles = ['manager', 'staff'];
 
 export default function SettingsPage() {
-  const [workspace, setWorkspace] = useState({ organizationName: '', warehouseName: '', presentationMessage: '' });
   const [catalog, setCatalog] = useState([]);
   const [rolePermissions, setRolePermissions] = useState({});
   const [loading, setLoading] = useState(true);
@@ -19,7 +18,7 @@ export default function SettingsPage() {
     setError('');
     try {
       const data = await api('/settings');
-      setWorkspace(data.workspace);
+
       setCatalog(data.permissionCatalog);
       setRolePermissions(data.rolePermissions);
     } catch (requestError) {
@@ -49,9 +48,9 @@ export default function SettingsPage() {
     try {
       const data = await api('/settings', {
         method: 'PATCH',
-        body: JSON.stringify({ workspace, rolePermissions }),
+        body: JSON.stringify({ rolePermissions: { manager: rolePermissions.manager, staff: rolePermissions.staff } }),
       });
-      setWorkspace(data.workspace);
+
       setCatalog(data.permissionCatalog);
       setRolePermissions(data.rolePermissions);
       setNotice('Settings saved. Users may need to refresh or sign in again to see permission changes.');
@@ -64,18 +63,12 @@ export default function SettingsPage() {
 
   return (
     <div className="page settings-page">
-      <PageHeader eyebrow="Admin controls" title="Settings and permissions" description="Prepare Unitrix for presentation and control what each role can access." actions={<button className="icon-button bordered" onClick={load} title="Refresh settings"><RefreshCw size={18} /></button>} />
+      <PageHeader eyebrow="Admin controls" title="Role permissions" description="Control access to BY AIR DELIVERY REQUESTS for existing employee roles." actions={<button className="icon-button bordered" onClick={load} title="Refresh settings"><RefreshCw size={18} /></button>} />
       {error && <div className="notice"><AlertTriangle size={17} />{error}<button onClick={() => setError('')}><X size={16} /></button></div>}
       {notice && <div className="notice success"><CheckCircle2 size={17} />{notice}<button onClick={() => setNotice('')}><X size={16} /></button></div>}
       {loading ? <div className="loading-state"><RefreshCw className="spin" />Loading settings…</div> : (
         <form onSubmit={save}>
-          <section className="settings-grid">
-            <article className="settings-card">
-              <div className="section-title"><Settings size={20} /><div><h2>Workspace presentation</h2><p>These labels help the app feel prepared for a director demo.</p></div></div>
-              <label>Organisation / product name<input value={workspace.organizationName} onChange={(event) => setWorkspace({ ...workspace, organizationName: event.target.value })} required /></label>
-              <label>Warehouse name<input value={workspace.warehouseName} onChange={(event) => setWorkspace({ ...workspace, warehouseName: event.target.value })} required /></label>
-              <label>Presentation message<textarea rows="3" maxLength="240" value={workspace.presentationMessage} onChange={(event) => setWorkspace({ ...workspace, presentationMessage: event.target.value })} /></label>
-            </article>
+          <section>
             <article className="settings-card permission-card">
               <div className="section-title"><ShieldCheck size={20} /><div><h2>Role permissions</h2><p>Admin permissions are locked for safety. Manager and Staff permissions can be adjusted.</p></div></div>
               <div className="permission-table">
@@ -88,7 +81,7 @@ export default function SettingsPage() {
                         <input
                           type="checkbox"
                           checked={Boolean(rolePermissions[role]?.[permission.key])}
-                          disabled={permission.key === 'settings.manage' || (permission.key === 'air.create' && role !== 'staff')}
+                          disabled={permission.key === 'air.create' && role !== 'staff'}
                           onChange={() => toggle(role, permission.key)}
                         />
                         <em />
@@ -97,7 +90,6 @@ export default function SettingsPage() {
                   </div>
                 ))}
               </div>
-              <p className="settings-warning">Tip: keep Staff access narrow for live use. For a director demo, temporarily enabling Audit Log for Managers can be useful.</p>
             </article>
           </section>
           <div className="settings-actions"><button className="primary-button" disabled={saving}><Save size={17} />{saving ? 'Saving…' : 'Save settings'}</button></div>
